@@ -1,6 +1,6 @@
 declare module "*redis.js"{
 
-   const redis:any
+     redis: any
 
     export default redis
 }
