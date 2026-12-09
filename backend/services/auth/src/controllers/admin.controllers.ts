@@ -1,0 +1,34 @@
+import {Request,Response} from "express"
+import { User } from "../model/user.model"
+
+export const getAdmin = async (req:Request,res:Response) => {
+    try {
+    const admin = await User.findOne({
+        role:"admin",
+        isActive:true
+    }).select("name email").lean()
+
+    if(!admin){
+        res.status(401).json({
+            success:false,
+            message:"admin not found"
+        })
+    }
+
+    return res.status(200).json({
+        success:true,
+
+        admin:{
+            name:admin?.name,
+            email:admin?.email
+        }
+    })
+
+        
+    } catch (error) {
+        res.status(400).json({
+            success:false,
+            message:"admin not found"
+        })
+    }
+}

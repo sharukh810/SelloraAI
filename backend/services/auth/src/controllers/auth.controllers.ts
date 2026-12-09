@@ -47,6 +47,7 @@ export const login = async (req:Request, res:Response) => {
     } 
 
     catch (error) {
+        console.log(error)
         return res.status(500).json({success:false, message:"login failed"})
     }
 }
@@ -69,6 +70,7 @@ export const logout = async (req:Request,res:Response) => {
 
     return res.status(200).json({success:true, message: "logout successfully"})
     } catch (error) {
+        console.log(error)
          return res.status(500).json({success:false, message:"logout failed"})
     }
 }
