@@ -1,8 +1,9 @@
 import express from "express"
-import { getPartner } from "../controllers/partner.controllers"
+import { getPartner, updatePartner } from "../controllers/partner.controllers"
 
 const partnerRouter = express.Router()
 
 partnerRouter.get("/get",getPartner)
+partnerRouter.patch("/update",updatePartner)
 
 export default partnerRouter
