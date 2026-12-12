@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import Product from "../models/product.model.js";
+import redis from "../../../../shared/redis/redis.js"
 
 
 export const createProduct = async (req:Request,res:Response) => {
@@ -65,9 +66,133 @@ export const createProduct = async (req:Request,res:Response) => {
         })
         }
 
-        return res.status(400).json({
+        return res.status(500).json({
             success:false,
             message: "product create failed"
+        })
+    }
+}
+
+
+export const getAllPartnerProduct = async (req:Request,res:Response) => {
+    
+    try {
+    const partnerId = req.headers["x-user-id"] as string
+
+    if(!partnerId){
+        return res.status(401).json({
+            success:false,
+            message: "unauthorized"
+        })
+    }
+
+    //redis
+
+    const cachedProducts = await redis.get(`products:${partnerId}`)
+
+    if(cachedProducts){
+        return res.status(200).json({
+            success:true,
+            message: "redis",
+            product: JSON.parse(cachedProducts)
+        })
+    }
+
+    //mongodb
+
+    const products = await Product.find({
+        partnerId:partnerId
+    }).sort({createdAt: -1})
+
+    await redis.set(`products:${partnerId}`, JSON.stringify(products), "EX", 60*10)
+
+    return res.status(200).json({
+        success: true,
+        message: "mongodb",
+        products
+    })
+
+        
+    } 
+    catch (error) {
+        return res.status(500).json({
+            success:false,
+            message: "get all product data failed"
+        })
+    }
+
+
+}
+
+
+export const updateProduct = async (req:Request, res:Response)=>{
+    try {
+        const partnerId = req.headers["x-user-id"] as string
+        
+        const product = await Product.findOne({
+            _id:req.params.id,
+            partnerId:partnerId
+        })
+        if(!product){
+            return res.status(404).json({
+                success:false,
+                message:"Product not found"
+            }) 
+        }
+        const {title, description, type, price, status, links} = req.body;
+
+        product.title = title ?? product.title;
+        product.description = description ?? product.description;
+        product.type = type ?? product.type;
+        product.price = price ?? product.price;
+        product.links = links ?? product.links;
+        product.status = status ?? product.status;
+
+        await product.save()
+
+        await redis.del(`products:${partnerId}`)
+
+        return res.status(200).json({
+            success:true,
+            message:"Product updated",
+            product
+        })
+
+    } catch (error) {
+        return res.status(500).json({
+            success:false,
+            message:"Failed to update product"
+        })
+    }
+}
+
+
+export const deleteProduct = async (req:Request, res:Response)=>{
+    try {
+        const partnerId = req.headers["x-user-id"] as string
+        
+        const product = await Product.findOneAndDelete({
+            _id:req.params.id,
+            partnerId:partnerId
+        })
+
+        await redis.del(`products:${partnerId}`)
+
+        if(!product){
+            return res.status(404).json({
+                success:false,
+                message:"Product not found"
+            }) 
+        }
+
+        return res.status(200).json({
+            success:true,
+            message:"Product deleted"
+        })
+    } catch (error) {
+        return res.status(500).json({
+            success:false,
+            message:"Failed to delete product"
         })
     }
 }
