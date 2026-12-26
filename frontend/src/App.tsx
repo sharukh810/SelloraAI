@@ -1,25 +1,28 @@
 import { Navigate, Route, Routes } from "react-router-dom"
 import Home from "./pages/Home"
-import { useGetCurrentUser } from "./hooks/useGetCurrentUser"
+import { getCurrentUser } from "./hooks/useGetCurrentUser"
 import { useSelector } from "react-redux";
 import type { RootState } from "./redux/store";
 import Admin from "./pages/Admin";
 import Partner from "./pages/Partner";
-import { Toaster } from "sonner";
+import { Toaster } from "./components/ui/sonner";
+import { getAllPublicData } from "./hooks/useGetAllPublicData";
+
+interface IPartnerprofile {
+  slug? : string;
+
+  bio? : string;
+
+  website? : string;
+
+  socialLinks? : ISocialLinks;
+}
 
 interface ISocialLinks {
   youtube?: string;
   instagram?: string;
   linkedin?: string;
   github?: string;
-}
-
-interface IPartnerProfile {
-  slug?: string;
-  bio?: string;
-  website?: string;
-  socialLinks?: ISocialLinks;
-
 }
 
 interface IPaymentdetails {
@@ -31,19 +34,32 @@ interface IPaymentdetails {
 }
 
 export interface IUser {
-  _id?: string,
-  firebaseUid: string,
-  name: string,
-  email: string,
-  role: "partner" | "admin",
-  partnerProfile: IPartnerProfile
-  paymentDetails: IPaymentdetails,
-  totalSales: number,
-  totalRevenue: number,
+
+  _id?:string,
+
+  firebaseUid:string,
+
+  name:string,
+
+  email:string,
+
+  role:"partner" | "admin",
+
+  partnerProfile: IPartnerprofile
+
+  paymentDetails: IPaymentdetails
+
+  totalSales: number;
+
+  totalRevenue: number;
+
   isActive: boolean;
+
   createdAt: Date;
+
   updatedAt: Date;
 }
+
 
 export interface IAdmin{
   name:string,
@@ -51,13 +67,15 @@ export interface IAdmin{
 }
 
 function App() {
-  const { currentUser, userLoading } = useGetCurrentUser();
-  const { user, loading } = useSelector((state: RootState) => state.user)
-  console.log(currentUser)
-  if (loading) {
+  getCurrentUser()
+  getAllPublicData()
+
+  const {user, loading} = useSelector((state:RootState)=>state.user)
+  if(loading){
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent"/>
+
       </div>
     )
   }
@@ -66,14 +84,24 @@ function App() {
     <Toaster/>
       <Routes>
         <Route path="/" element={user?.role === "admin" ? (
-          <Navigate to="/admin" replace />
-        ) : (<Home />)} />
+          <Navigate to="/admin" replace/>
+        ) : (
+        <Home/>
+        )}/>  
 
-        <Route path="/admin" element={user?.role === "admin" ?
-           (<Admin />) : (<Navigate to="/" replace />)} />
+        <Route path="/admin" element={user?.role === "admin" ? (
+          <Admin/>
+        ) : (
+          <Navigate to="/" replace/>
+        )}/>  
 
-        <Route path="/partner" element={user?.role === "partner" ? 
-          (<Partner />) : user?.role === "admin" ? (<Navigate to="/admin" replace />) : (<Navigate to="/" replace />)} />
+        <Route path="/partner" element={user?.role === "partner" ? (
+          <Partner/>
+        ) : user?.role === "admin" ? (
+        <Navigate to="/admin" replace/>
+        ) : (
+        <Navigate to="/" replace/>
+        ) }/>  
 
       </Routes>
     </>

@@ -48,6 +48,12 @@ export const createProduct = async (req:Request,res:Response) => {
         status: status || "draft"
     })
 
+     await redis.del(`products:${partnerId}`)
+
+        if(product.status==="published"){
+            await redis.del("public:products")
+        }
+
     res.status(200).json({
         success:true,
         message:"product created successfully",
@@ -94,7 +100,7 @@ export const getAllPartnerProduct = async (req:Request,res:Response) => {
         return res.status(200).json({
             success:true,
             message: "redis",
-            product: JSON.parse(cachedProducts)
+            products: JSON.parse(cachedProducts)
         })
     }
 
@@ -152,6 +158,10 @@ export const updateProduct = async (req:Request, res:Response)=>{
 
         await redis.del(`products:${partnerId}`)
 
+         if(product.status==="published"){
+            await redis.del("public:products")
+        }
+
         return res.status(200).json({
             success:true,
             message:"Product updated",
@@ -178,6 +188,8 @@ export const deleteProduct = async (req:Request, res:Response)=>{
 
         await redis.del(`products:${partnerId}`)
 
+        await redis.del("public:products")
+
         if(!product){
             return res.status(404).json({
                 success:false,
@@ -193,6 +205,42 @@ export const deleteProduct = async (req:Request, res:Response)=>{
         return res.status(500).json({
             success:false,
             message:"Failed to delete product"
+        })
+    }
+}
+
+export const getAllPublicProducts = async(req:Request, res:Response)=>{
+    try {
+        // redis
+        const cachedProducts = await redis.get("public:products")
+        if(cachedProducts){
+            const products = JSON.parse(cachedProducts)
+            return res.status(200).json({
+                success:true,
+                products,
+                source:"redis"
+            })
+        }
+
+
+
+        // mongodb
+        const products = await Product.find({
+            status:"published"
+        }).sort({createdAt:-1})
+
+        await redis.set("public:products",JSON.stringify(products),"EX",60*10)
+
+        return res.status(200).json({
+            success:true,
+            products,
+            source:"mongoDb"
+        })
+
+    } catch (error) {
+        return res.status(500).json({
+            success:false,
+            message:"Failed to fetch products."
         })
     }
 }

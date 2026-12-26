@@ -1,49 +1,37 @@
-import type { IUser } from "@/App";
-import type { AppDispatch } from "@/redux/store";
-import api from "@/utils/axios";
-import { useEffect, useState } from "react";
-import { useDispatch } from "react-redux";
-import { setUser, setLoading, setAdmin, setPartner } from "@/redux/userSlice";
-export interface User {
-    userId: string;
-    name: string;
-    email: string;
-    role: string;
-}
+import type { IUser } from "@/App"
+import type { AppDispatch } from "@/redux/store"
+import { setAdmin, setLoading, setPartner, setUser } from "@/redux/userSlice"
+import api from "@/utils/axios"
+import { useEffect } from "react"
+import { useDispatch } from "react-redux"
 
-export const useGetCurrentUser = () => {
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
-    const [userLoading, setUserLoading] = useState<boolean>(true);
+export const getCurrentUser = ()=>{
 
-    const dispatch = useDispatch<AppDispatch>();
+    const dispatch = useDispatch<AppDispatch>()
 
-    useEffect(() => {
-        const fetchUser = async () => {
+    useEffect(()=>{
+        const fetchUser = async ()=>{
             try {
-                const response = await api.get("/api/me");
-                if (response.data.success) {
-                    setUser(response.data.user);
+                const response = await api.get("/api/me")
+                if(!response.data.success){
+                    return
                 }
+                const currentUser : IUser = response?.data?.user
 
-                const user: IUser = response.data.user;
-                dispatch(setUser(user));
-                dispatch(setLoading(false));
-            } catch (error: any) {
-                // 401 is expected when not logged in
-                if (error.response?.status !== 401) {
-                    console.error("Error fetching current user:", error);
-                }
-                setCurrentUser(null);
-                dispatch(setLoading(false));
-                dispatch(setUser(null));
+                dispatch(setUser(currentUser))
+
+                dispatch(setLoading(false))
+            } catch (error) {
+                dispatch(setLoading(false))
+                dispatch(setUser(null))
             }
-        };
+        }
 
-        const fetchAdmin = async () => {
+
+        const fetchAdmin = async ()=>{
             try {
-                const response = await api.get("/api/auth/admin");
-
-                if (response.data.success) {
+                const response = await api.get("/api/auth/admin")
+                if(response.data.success){
                     dispatch(setAdmin(response.data.admin))
                 }
             } catch (error) {
@@ -51,24 +39,21 @@ export const useGetCurrentUser = () => {
             }
         }
 
-        const fetchPartner = async () => {
-            try {
-                const response = await api.get("/api/auth/partner/get");
 
-                if (response.data.success) {
+        const fetchPartner = async ()=>{
+            try {
+                const response = await api.get("/api/auth/partner/get")
+                if(response.data.success){
                     dispatch(setPartner(response.data.partner))
                 }
-                console.log(response.data)
             } catch (error) {
-                console.log(error)
                 dispatch(setPartner(null))
             }
         }
 
-        fetchUser();
-        fetchAdmin();
-        fetchPartner();
-    }, []);
+        fetchUser()
+        fetchAdmin()
+        fetchPartner()
 
-    return { currentUser, userLoading };
-};
+    },[])
+}
