@@ -244,3 +244,99 @@ export const getAllPublicProducts = async(req:Request, res:Response)=>{
         })
     }
 }
+
+
+export const updateProductSales = async (req:Request, res:Response)=>{
+    try {
+        const {productId, amount} = req.body;
+        if(!productId || !amount){
+            return res.status(400).json({
+                success:false,
+                message:"Product id and amount required."
+            })
+        }
+
+        const product = await Product.findById(productId)
+        if(!product){
+            return res.status(404).json({
+                success:false,
+                message:"Product not found"
+            })
+        }
+
+        const partnerRevenue = amount*0.95;
+        product.totalSales += 1;
+        product.totalRevenue += partnerRevenue;
+        await product.save();
+
+        await redis.del(`products:${product.partnerId}`)
+
+        await redis.del("public:products")
+
+        return res.status(200).json({
+            success:true,
+            message:"Product sales updated",
+            product
+        })
+
+
+    } catch (error) {
+        return res.status(500).json({
+            success:false,
+            message:"Failed to update product sales."
+        })
+    }
+}
+
+
+export const handleDownload = async(req:Request, res:Response)=>{
+    try {
+        const {url}=req.body;
+        if(!url){
+            return res.status(400).json({
+                message:"File URL is required"
+            })
+        }
+        const response = await fetch(url)
+        if(!response.ok){
+            return res.status(response.status).json({
+                message:"Unable to fetch file"
+            })
+        }
+
+        const contentType = response.headers.get("content-type") || "applications/octet-stream"
+
+        const contentLength = response.headers.get("content-length")
+
+        res.setHeader("Content-Type",contentType)
+
+        if(contentLength){
+            res.setHeader("Content-Length",contentLength)
+        }
+
+        res.setHeader("Content-Disposition",'attachment; filename="product"')
+
+        if(!response.body){
+            return res.status(500).json({
+                message:"File stream unavailable"
+            })
+        }
+
+        for await (const chunk of response.body as any){
+            res.write(chunk)
+        }
+
+        res.end()
+
+
+    } catch (error) {
+        console.error("Download product error:", error)
+
+        if(!res.headersSent){
+            return res.status(500).json({
+                message:"Download failed"
+            })
+        }
+        res.end()
+    }
+}

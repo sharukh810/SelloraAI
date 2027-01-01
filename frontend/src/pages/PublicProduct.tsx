@@ -13,6 +13,8 @@ import type { ProductLinkItem } from "@/components/product/types"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
+import { toast } from "sonner"
+import api from "@/utils/axios"
 
 function PublicProduct() {
     const {slug} = useParams<{slug:string}>()
@@ -66,10 +68,105 @@ function PublicProduct() {
     }
 
     const handlePay = async ()=>{
-        setProcessing(true)
-        setPurchasedLinks(product?.links)
-        setIsBuyOpen(false)
-        setProcessing(false)
+        if(!buyerEmail.trim() || !buyerName.trim()){
+            toast.error("Please enter your name and email.");
+            return;
+        }
+        try {
+            setProcessing(true)
+            const response = await api.post("/api/order/create",{
+                productId: product._id,
+                partnerId: product.partnerId,
+                amount: product.price,
+                customerName: buyerName,
+                customerEmail: buyerEmail,
+                partnerEmail: creator?.email,
+                productTitle: product.title,
+                links:product.links
+            })
+
+            if(!response.data.success){
+                toast.error("Order creation failed");
+                return;
+            }
+
+            const options = {
+                key:response.data.key,
+                amount:response.data.amount * 100,
+                currency:"INR",
+                name:"SelloraAI",
+                description:product.title,
+                order_id:response.data.razorpayOrderId,
+                prefill:{
+                    name:buyerName,
+                    email:buyerEmail
+                },
+                theme:{
+                    color:"#4f46e5"
+                },
+                handler:
+                async function(response:any) {
+                    try {
+                        const verifyResponse = await api.post("/api/order/verify",{
+                            razorpay_order_id: response.razorpay_order_id,
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_signature: response.razorpay_signature
+                        })
+
+                        if(verifyResponse.data.success){
+                            toast.success("Payment successful..")
+
+                            await api.post("/api/auth/partner/update-sale",{partnerId:product.partnerId, amount:product.price})
+
+                            await api.post("/api/public-product/update-sale",{
+                                productId:product._id,
+                                amount:product.price
+                            })
+
+                            setPurchasedLinks(product.links ?? [])
+
+                            setIsBuyOpen(false)
+                            setProcessing(false)
+                        }
+                    } catch (error) {
+                        toast.error(
+                            "Payment verification failed.."
+                        )
+                        setIsBuyOpen(false)
+                        setProcessing(false)
+                    }
+                }
+            }
+
+            const rzp = new window.Razorpay(options)
+
+            rzp.open()
+        } catch (error) {
+            console.log(error)
+        }
+    }
+
+
+    const handleDownload = async (url:string)=>{
+        try {
+            const response = await api.post("/api/public-product/download",{url},{
+                responseType:"blob"
+            })
+
+            const BlobUrl = window.URL.createObjectURL(response.data)
+
+            const link = document.createElement("a");
+            link.href = BlobUrl;
+            link.download = "product";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.URL.revokeObjectURL(BlobUrl);
+        } catch (error) {
+            console.log(error)
+            toast.error("Download failed..")
+        }
     }
 
     const metaType = PRODUCT_META_TYPES[product?.type]
@@ -151,7 +248,7 @@ function PublicProduct() {
                                     </div>
 
                                     {unlocked ? 
-                                    <Button>
+                                    <Button onClick={()=>handleDownload(unlocked.url)}>
                                         Download
                                     </Button>
                                     :
@@ -225,7 +322,7 @@ function PublicProduct() {
 
         <Dialog open={isBuyOpen} onOpenChange={setIsBuyOpen}>
             <DialogContent className="overflow-hidden p-0 w-[92vw] sm:w-full rounded-xl">
-                <div className="bg-gradient-to-br from-indigo-600 to-indigo-500 px-5 sm:px-6 py-5 sm:py-6 text-white">
+                <div className="bg-linear-to-br from-indigo-600 to-indigo-500 px-5 sm:px-6 py-5 sm:py-6 text-white">
                      <div className="flex items-center gap-3">
                         <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                         <CategoryIcon type={product.type} size="sm"/>
