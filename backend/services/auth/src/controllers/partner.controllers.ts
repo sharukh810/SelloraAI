@@ -1,25 +1,23 @@
 import { Request, Response } from "express";
-import redis from "../../../../shared/redis/redis.js";
+import redis from "../../../../shared/redis/redis.js"
 import { User } from "../model/user.model.js";
 
 
-export const getPartner = async (req:Request,res:Response)=> {
+export const getPartner = async (req:Request, res:Response)=>{
     try {
-        const sessionId = req.cookies?.session
-
+        const sessionId = req.cookies?.session;
         if(!sessionId){
-            res.status(400).json({
+            return res.status(401).json({
                 success:false,
-                message:"unauthorized"
+                message:"Unauthorized"
             })
         }
 
-        const session = await redis.get(`sessionId${sessionId}`)
-
+        const session = await redis.get(`session:${sessionId}`)
         if(!session){
-            return res.status(400).json({
+            return res.status(401).json({
                 success:false,
-                message:"expired"
+                message:"Session expired"
             })
         }
         const sessionData = JSON.parse(session)
@@ -27,48 +25,48 @@ export const getPartner = async (req:Request,res:Response)=> {
         const userId = sessionData.userId
 
         if(!userId){
-            return res.status(400).json({
+            return res.status(401).json({
                 success:false,
-                message:"invalid session"
+                message:"Invalid session"
             })
         }
 
-        //redis search
-        const cachedPartner = await redis.get(`partner:${userId}`)
+        // redis Search
 
+        const cachedPartner = await redis.get(`partner:${userId}`)
         if(cachedPartner){
             const partner = JSON.parse(cachedPartner)
 
             return res.status(200).json({
-            success:true,
-            data: "redis",partner
-        })
-
-
+                success:true,
+                data:"Cached",
+                partner
+            })
         }
-        // by mongodb search
+
+        // mongoDb search
         const partner = await User.findById(userId)
 
         if(!partner){
-            return res.status(400).json({
+            return res.status(404).json({
                 success:false,
-                message:"partner not found"
+                message:"Partner not found"
             })
         }
 
-        await redis.set(`partner:${userId}` , JSON.stringify({partner}) , "EX" , 70*24*60*60)
+        await redis.set(`partner:${userId}`,JSON.stringify(partner),"EX",7*24*60*60)
 
         return res.status(200).json({
             success:true,
-            data: "mongoDb",partner
+            data:"mongoDb",
+            partner
         })
 
-    } 
-    catch (error) {
+    } catch (error) {
         return res.status(500).json({
-                success:false,
-                message:"failed to fetch partner profile"
-            })
+            success:false,
+            message:"Failed to fetch partner profile"
+        })
     }
 }
 
@@ -84,7 +82,7 @@ export const updatePartner = async (req:Request, res:Response)=>{
             })
         }
 
-        const session = await redis.get(`sessionId${sessionId}`)
+        const session = await redis.get(`session:${sessionId}`)
         if(!session){
             return res.status(401).json({
                 success:false,
@@ -216,7 +214,7 @@ export const updatePartner = async (req:Request, res:Response)=>{
             role:partner.role
         }
 
-        await redis.set(`sessionId${sessionId}`,
+        await redis.set(`session:${sessionId}`,
             JSON.stringify(updatedSession),"EX",7*24*60*60
         )
 
@@ -289,6 +287,7 @@ export const getAllPublicPartners = async (req:Request, res:Response)=>{
         })
     }
 }
+
 
 
 export const updatePartnerSales = async (req:Request, res:Response) => {

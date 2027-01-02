@@ -1,5 +1,6 @@
 import {Request,Response} from "express"
-import { User } from "../model/user.model"
+import { User } from "../model/user.model.js"
+
 
 export const getAdmin = async (req:Request,res:Response) => {
     try {
